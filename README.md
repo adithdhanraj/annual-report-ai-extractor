@@ -6,7 +6,7 @@ It uses keyword matching. No AI judges the text.
 
 ## How to run it
 
-1. Install: `pip install pymupdf openpyxl`
+pip install pymupdf openpyxl matplotlib
 2. Put PDF reports in a folder called `reports`. Name them like `Aviva_2025.pdf`.
 3. Run: `python ai_report_analyser.py`
 

@@ -8,6 +8,9 @@ import re
 import random
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+import matplotlib
+matplotlib.use("Agg")  # draw to a file, no window needed
+import matplotlib.pyplot as plt
 
 # ---------- Settings (must match the Coding Manual) ----------
 
@@ -106,6 +109,7 @@ def clean(value):
 # ---------- Run it ----------
 
 all_rows = []
+summary = []  # one line per report
 
 for pdf_path in sorted(Path("reports").glob("*.pdf")):
     firm, year = pdf_path.stem.rsplit("_", 1)
@@ -119,6 +123,9 @@ for pdf_path in sorted(Path("reports").glob("*.pdf")):
     ai_count = sum(1 for row in rows if row["type"] == "AI")
     context_count = len(rows) - ai_count
     print("  AI sentences:", ai_count, "| Contextual only:", context_count)
+    with pymupdf.open(pdf_path) as doc:
+        pages = doc.page_count
+    summary.append([firm, int(year), pages, ai_count, round(ai_count / pages * 100, 2)])
 
 # ---------- Save to Excel ----------
 
@@ -142,7 +149,32 @@ ws2.append(["firm", "year", "page", "ai_terms", "sentence", "genuine AI? (Y/N)"]
 for row in sample:
     ws2.append([clean(row[c]) for c in ["firm", "year", "page", "ai_terms", "sentence"]] + [""])
 
+ws3 = wb.create_sheet("Summary")
+ws3.append(["firm", "year", "pages", "AI sentences", "AI sentences per 100 pages"])
+for line in summary:
+    ws3.append(line)
+
 out_path = Path("output") / "AI_Analysis_Output.xlsx"
 out_path.parent.mkdir(exist_ok=True)
 wb.save(out_path)
 print("Saved", len(all_rows), "rows to", out_path)
+
+# ---------- Chart: average across reports for each year ----------
+
+if summary:
+    years = sorted({line[1] for line in summary})
+    averages = []
+    labels = []
+    for y in years:
+        values = [line[4] for line in summary if line[1] == y]
+        averages.append(sum(values) / len(values))
+        labels.append(f"{y}\n(n={len(values)})")  # n = number of reports
+
+    plt.figure(figsize=(8, 5))
+    plt.bar(labels, averages)
+    plt.title("AI mentions in annual reports")
+    plt.ylabel("Average AI sentences per 100 pages")
+    plt.tight_layout()
+    chart_path = out_path.parent / "ai_by_year.png"
+    plt.savefig(chart_path, dpi=200)
+    print("Saved chart to", chart_path)

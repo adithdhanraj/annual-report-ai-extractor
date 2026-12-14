@@ -143,5 +143,6 @@ for row in sample:
     ws2.append([clean(row[c]) for c in ["firm", "year", "page", "ai_terms", "sentence"]] + [""])
 
 out_path = Path("output") / "AI_Analysis_Output.xlsx"
+out_path.parent.mkdir(exist_ok=True)
 wb.save(out_path)
 print("Saved", len(all_rows), "rows to", out_path)
